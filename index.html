@@ -373,7 +373,7 @@ function drawMap(){
     const g=el("g",{class:"station"+(lineCount>1?" transfer":"")+(s.id===here?" current":"")+(s.id===goalId?" goal":"")+(reach.has(s.id)&&s.id!==here?" reachable":"")+(ap.includes(s.id)?" visited":""),
       tabindex:"0", role:"button",
       "aria-label":s.name+"駅"+(s.id===here?"（現在地）":s.id===goalId?"（目的地）":reach.has(s.id)?"（次に進める）":"")});
-    g.appendChild(el("circle",{class:"hit",cx:p.x,cy:p.y,r:36}));
+    g.appendChild(el("circle",{class:"hit",cx:p.x,cy:p.y,r:44}));
     g.appendChild(el("circle",{class:"dot",cx:p.x,cy:p.y,r:lineCount>1?11:8}));
     const anchor = s.x<=1 ? "start" : s.x>=9 ? "end" : "middle";
     const tx = s.x<=1 ? p.x-14 : s.x>=9 ? p.x+14 : p.x;
