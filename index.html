@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17263b">
+<meta name="color-scheme" content="light">
+<title>路線帖 — 路線図をたどって最短で着く</title>
+<meta name="description" content="架空の町の路線図をたどり、乗り換えを含めた最短時間で目的地へ着く帖。注文8件（解放つき）、星、駅スタンプ12駅、位6段階、自由乗車つき。">
+<style>
+:root{
+  --ink:#17263b; --muted:#4c5d70; --paper:#eef2ec; --panel:#fbfcfa; --line:#c9d4c8;
+  --deep:#17263b; --shu:#c0392b; --ao:#1d6fb8; --midori:#177a4c; --yamabuki:#b97e0a;
+  --amber-bg:#fdf3dd; --ok-bg:#e3f2e7; --r-s:8px; --r-m:12px; --r-l:16px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;line-height:1.65}
+.skip{position:absolute;left:12px;top:-80px;background:var(--deep);color:#fff;padding:12px 16px;border-radius:var(--r-s);z-index:20}
+.skip:focus{top:12px;min-height:48px}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 72px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;margin-bottom:14px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:0;letter-spacing:.04em}
+h1 .en{display:block;font-size:13px;letter-spacing:.18em;color:var(--muted);font-weight:600;margin-top:6px}
+.lede{max-width:64ch;margin:8px 0 0;color:var(--muted)}
+.rank{background:var(--deep);color:#f2f6f8;border-radius:var(--r-l);padding:14px 18px;min-width:220px}
+.rank .label{font-size:12px;letter-spacing:.14em;color:#a9bcc7}
+.rank .name{font-size:22px;font-weight:700}
+.rank .sub{font-size:13px;color:#c9d6de;font-variant-numeric:tabular-nums}
+.modes{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yamabuki);outline-offset:2px}
+.mode-btn,.btn{min-height:48px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700}
+.mode-btn[aria-pressed="true"]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.btn.primary{background:var(--shu);border-color:var(--shu);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);padding:16px}
+.map-card{padding:8px}
+svg.map{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 10px 10px;font-size:13px;color:var(--muted)}
+.legend .sw{display:inline-block;width:22px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.station{cursor:pointer}
+.station .hit{fill:transparent}
+.station text{font-size:16px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#fbfcfa;stroke-width:4px}
+.station .dot{fill:#fff;stroke:var(--ink);stroke-width:2.5}
+.station.transfer .dot{stroke-width:4}
+.station.reachable .dot{stroke:var(--yamabuki);stroke-width:5}
+.station.current .dot{fill:var(--deep);stroke:var(--deep)}
+.station.goal .dot{fill:var(--shu);stroke:var(--shu)}
+.station.visited text{fill:var(--muted)}
+.station:focus-visible{outline:none}
+.station:focus-visible .dot{stroke:var(--yamabuki);stroke-width:6}
+h2{font-size:19px;margin:0 0 10px}
+.orders{display:grid;gap:8px}
+.order-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;text-align:left;padding:10px 14px;border-radius:var(--r-m);border:1px solid var(--line);background:#fff;color:var(--ink)}
+.order-btn[aria-pressed="true"]{border-color:var(--deep);box-shadow:inset 0 0 0 1px var(--deep)}
+.order-btn:disabled{opacity:.55;cursor:not-allowed}
+.order-btn .no{font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+.order-btn .route{font-weight:700}
+.order-btn .meta{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.stars{color:var(--yamabuki);letter-spacing:.08em}
+.status{border-radius:var(--r-m);padding:12px 14px;background:var(--amber-bg);border:1px solid #ecd9a8;margin:14px 0 0}
+.status.ok{background:var(--ok-bg);border-color:#b9dcc2}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:#fff;font-weight:700;font-variant-numeric:tabular-nums;min-height:36px;display:inline-flex;align-items:center}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:14px}
+.path .chip{background:#eef3ee;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700}
+.path .chip.now{background:var(--deep);color:#fff;border-color:var(--deep)}
+.path .arrow{color:var(--muted)}
+.next-label{margin:16px 0 8px;font-weight:700}
+.nexts{display:flex;flex-wrap:wrap;gap:8px}
+.next-btn{min-height:48px;padding:10px 16px;border-radius:999px;border:2px solid var(--yamabuki);background:#fff;color:var(--ink);font-weight:700}
+.next-btn .ln{font-size:12px;color:var(--muted);display:block;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.shelf{margin-top:16px}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.stamp{border:1.5px dashed var(--line);border-radius:var(--r-m);padding:10px;text-align:center;color:var(--muted);min-height:76px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.stamp.got{border-style:solid;border-color:var(--midori);color:var(--ink);background:var(--ok-bg)}
+.stamp .mark{font-size:20px;line-height:1}
+.stamp .nm{font-weight:700;font-size:14px}
+.howto{margin-top:16px;color:var(--muted)}
+.howto li{margin:4px 0}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--deep);color:#fff;border-radius:999px;padding:12px 22px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s ease;max-width:min(92vw,560px);text-align:center;z-index:30}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">本文へ</a>
+<div class="wrap">
+<header>
+  <div>
+    <h1>路線帖<span class="en">ROSEN-CHO — RIDE THE MAP</span></h1>
+    <p class="lede">架空の町の路線図。注文の出発駅から目的地まで、隣の駅をたどって進みます。乗り換えには3分かかります。最短時間で着けば星3つ。遠回りも、環状線の近道も、あなたの読み次第です。</p>
+  </div>
+  <div class="rank" aria-label="現在の位">
+    <div class="label">位</div>
+    <div class="name" id="rankName">見習い駅員</div>
+    <div class="sub" id="rankSub">解決 0/8 ・ 星 0/24 ・ スタンプ 0/12</div>
+  </div>
+</header>
+
+<div class="modes" role="group" aria-label="モード">
+  <button class="mode-btn" id="modeOrder" aria-pressed="true">注文に乗る</button>
+  <button class="mode-btn" id="modeFree" aria-pressed="false">自由乗車</button>
+</div>
+
+<main id="main" class="layout">
+  <section class="card map-card" aria-label="路線図">
+    <svg class="map" id="map" viewBox="0 0 640 560" role="group" aria-label="路線図。隣の駅を選んで進みます"></svg>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div>
+    <section class="card" id="orderCard" aria-label="注文">
+      <h2>注文</h2>
+      <div class="orders" id="orders"></div>
+    </section>
+
+    <section class="card" style="margin-top:16px" aria-label="いまの乗車">
+      <h2 id="rideTitle">いまの乗車</h2>
+      <div class="status" id="status" role="status">注文を選んでください。</div>
+      <div class="stats">
+        <span class="pill" id="pillTime">所要 0分</span>
+        <span class="pill" id="pillTransfers">乗り換え 0回</span>
+        <span class="pill" id="pillTarget">最短の目安 —</span>
+      </div>
+      <div class="path" id="path" aria-label="たどった駅"></div>
+      <p class="next-label" id="nextLabel">次に進める駅</p>
+      <div class="nexts" id="nexts"></div>
+      <div class="actions">
+        <button class="btn primary" id="arriveBtn" disabled>到着する</button>
+        <button class="btn" id="hintBtn">手がかり（星は最大2つ）</button>
+        <button class="btn" id="undoBtn">ひと駅戻る</button>
+        <button class="btn" id="restartBtn">出発駅に戻る</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<section class="card shelf" aria-label="駅スタンプ">
+  <h2>駅スタンプ <span id="stampCount" style="color:var(--muted);font-size:14px"></span></h2>
+  <div class="stamps" id="stamps"></div>
+  <div class="actions">
+    <button class="btn" id="copyBtn">記録をコピー</button>
+    <button class="btn" id="eraseBtn">記録を消す</button>
+  </div>
+</section>
+
+<section class="card howto" aria-label="遊び方">
+  <h2 style="color:var(--ink)">遊び方</h2>
+  <ul>
+    <li>注文を選ぶと出発駅に立ちます。路線図の駅か「次に進める駅」のボタンを押して、隣の駅へ進みます。</li>
+    <li>区間の分数は駅と駅の距離で決まります。路線が変わる乗り換えは1回につき3分追加です。</li>
+    <li>星は所要時間で決まります。最短と同じなら3つ、最短+6分以内なら2つ、それ以上でも着けば1つ。手がかりを使うと星は最大2つです。</li>
+    <li>注文を2件解決すると次の3件、4件解決すると最後の2件が開きます。途中の乗車は保存され、再読み込みしても続きから乗れます。</li>
+    <li>自由乗車では、ちゅうおう駅から好きに乗り回して駅スタンプを集められます。</li>
+  </ul>
+</section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ===== データ（純粋ロジックはDOMなしでも検証できる） ===== */
+const STATIONS = [
+  {id:"aoba",     name:"あおば",     x:1, y:4},
+  {id:"kitamachi",name:"きたまち",   x:3, y:4},
+  {id:"sakura",   name:"さくらばし", x:5, y:4},
+  {id:"chuo",     name:"ちゅうおう", x:7, y:4},
+  {id:"minato",   name:"みなと",     x:9, y:4},
+  {id:"takane",   name:"たかね",     x:5, y:0.8},
+  {id:"morino",   name:"もりの",     x:5, y:2.4},
+  {id:"kawara",   name:"かわら",     x:5, y:5.6},
+  {id:"yukino",   name:"ゆきの",     x:5, y:7.2},
+  {id:"umikaze",  name:"うみかぜ",   x:1, y:7.2},
+  {id:"higashi",  name:"ひがしやま", x:9, y:0.8},
+  {id:"hamabe",   name:"はまべ",     x:9, y:7.2},
+];
+const LINES = [
+  {id:"shu",      name:"朱線",   color:"#c0392b", stops:["aoba","kitamachi","sakura","chuo","minato"]},
+  {id:"ao",       name:"青線",   color:"#1d6fb8", stops:["takane","morino","sakura","kawara","yukino"]},
+  {id:"midori",   name:"緑線",   color:"#177a4c", stops:["umikaze","kawara","chuo","higashi"]},
+  {id:"yamabuki", name:"環状線", color:"#b97e0a", stops:["kitamachi","morino","higashi","minato","hamabe","yukino","umikaze","aoba"]},
+];
+const ORDERS = [
+  {id:"o1", from:"aoba",    to:"minato",  note:"朱線をまっすぐ"},
+  {id:"o2", from:"takane",  to:"yukino",  note:"青線を南へ"},
+  {id:"o3", from:"aoba",    to:"takane",  note:"乗り換え1回"},
+  {id:"o4", from:"umikaze", to:"higashi", note:"緑線の斜め道"},
+  {id:"o5", from:"kitamachi",to:"hamabe", note:"環状線か、乗り換えか"},
+  {id:"o6", from:"yukino",  to:"higashi", note:"近道はどこに"},
+  {id:"o7", from:"aoba",    to:"hamabe",  note:"南回りと東回り"},
+  {id:"o8", from:"takane",  to:"hamabe",  note:"町の端から端へ"},
+];
+const TRANSFER_MIN = 3;
+const RANKS = [
+  {min:0,  name:"見習い駅員"},
+  {min:3,  name:"改札係"},
+  {min:7,  name:"車掌"},
+  {min:12, name:"運転士"},
+  {min:17, name:"駅長"},
+  {min:22, name:"路線帖の主"},
+];
+const stationById = Object.fromEntries(STATIONS.map(s=>[s.id,s]));
+const lineById = Object.fromEntries(LINES.map(l=>[l.id,l]));
+
+/* 区間一覧: {a,b,line,minutes} */
+const EDGES = [];
+for (const line of LINES){
+  for (let i=0;i<line.stops.length-1;i++){
+    const a=stationById[line.stops[i]], b=stationById[line.stops[i+1]];
+    const dist=Math.hypot(a.x-b.x, a.y-b.y);
+    EDGES.push({a:a.id, b:b.id, line:line.id, minutes:Math.max(2, Math.round(dist*1.7))});
+  }
+}
+function neighbors(id){
+  const out=[];
+  for (const e of EDGES){
+    if (e.a===id) out.push({to:e.b, line:e.line, minutes:e.minutes});
+    else if (e.b===id) out.push({to:e.a, line:e.line, minutes:e.minutes});
+  }
+  return out;
+}
+function edgeBetween(a,b){
+  return EDGES.find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a)) || null;
+}
+/* 経路の所要時間と乗り換え回数。隣接していない経路は null */
+function routeCost(path){
+  if (!Array.isArray(path) || path.length===0) return null;
+  let minutes=0, transfers=0, lastLine=null;
+  for (let i=0;i<path.length-1;i++){
+    const e=edgeBetween(path[i], path[i+1]);
+    if (!e) return null;
+    minutes+=e.minutes;
+    if (lastLine && e.line!==lastLine){ transfers++; minutes+=TRANSFER_MIN; }
+    lastLine=e.line;
+  }
+  return {minutes, transfers};
+}
+/* 最短経路（状態=駅×直前の路線、乗り換え3分込み） */
+function shortest(from, to, startLine){
+  const key=(s,l)=>s+"|"+(l||"");
+  const dist=new Map(), prev=new Map();
+  const startKey=key(from,startLine||null);
+  dist.set(startKey,0);
+  const pq=[{s:from,l:startLine||null,d:0}];
+  while (pq.length){
+    pq.sort((x,y)=>x.d-y.d);
+    const cur=pq.shift();
+    if (cur.d>dist.get(key(cur.s,cur.l))) continue;
+    if (cur.s===to){
+      const path=[cur.s]; let k=key(cur.s,cur.l);
+      while (prev.has(k)){ const p=prev.get(k); path.unshift(p.s); k=key(p.s,p.l); }
+      return {minutes:cur.d, path};
+    }
+    for (const nb of neighbors(cur.s)){
+      const add=nb.minutes + (cur.l && nb.line!==cur.l ? TRANSFER_MIN : 0);
+      const nd=cur.d+add, nk=key(nb.to,nb.line);
+      if (nd < (dist.get(nk) ?? Infinity)){
+        dist.set(nk,nd); prev.set(nk,{s:cur.s,l:cur.l});
+        pq.push({s:nb.to,l:nb.line,d:nd});
+      }
+    }
+  }
+  return null;
+}
+function starsFor(minutes, optimal, hintUsed){
+  let s = minutes<=optimal ? 3 : minutes<=optimal+6 ? 2 : 1;
+  if (hintUsed) s=Math.min(s,2);
+  return s;
+}
+function unlockedCount(solvedCount){
+  return solvedCount>=4 ? 8 : solvedCount>=2 ? 6 : 3;
+}
+function rankFor(totalStars){
+  let r=RANKS[0];
+  for (const x of RANKS) if (totalStars>=x.min) r=x;
+  return r.name;
+}
+/* 保存データの型検証 */
+function sanitize(raw){
+  const out={solved:{}, stamps:[], ride:null};
+  if (!raw || typeof raw!=="object") return out;
+  if (raw.solved && typeof raw.solved==="object"){
+    for (const o of ORDERS){
+      const v=raw.solved[o.id];
+      if (v && typeof v==="object" && Number.isFinite(v.stars) && Number.isFinite(v.best)){
+        out.solved[o.id]={stars:Math.min(3,Math.max(1,Math.floor(v.stars))),
+                          best:Math.min(999,Math.max(1,Math.floor(v.best)))};
+      }
+    }
+  }
+  if (Array.isArray(raw.stamps)){
+    out.stamps=[...new Set(raw.stamps.filter(id=>stationById[id]))];
+  }
+  const r=raw.ride;
+  if (r && typeof r==="object" && ORDERS.some(o=>o.id===r.orderId)
+      && Array.isArray(r.path) && r.path.length>=1 && r.path.length<=40
+      && r.path.every(id=>stationById[id]) && routeCost(r.path)
+      && r.path[0]===ORDERS.find(o=>o.id===r.orderId).from){
+    out.ride={orderId:r.orderId, path:r.path.slice(), hintUsed:!!r.hintUsed};
+  }
+  return out;
+}
+if (typeof module!=="undefined" && module.exports){
+  module.exports={STATIONS,LINES,ORDERS,EDGES,neighbors,edgeBetween,routeCost,shortest,starsFor,unlockedCount,rankFor,sanitize,TRANSFER_MIN};
+}
+
+/* ===== 画面 ===== */
+if (typeof document!=="undefined"){
+const KEY="rosen-cho-v1";
+let state;
+try{ state=sanitize(JSON.parse(localStorage.getItem(KEY)||"null")); }
+catch(e){ state=sanitize(null); }
+let mode="order";
+let currentOrderId = state.ride ? state.ride.orderId : "o1";
+let path = state.ride ? state.ride.path.slice() : [ORDERS[0].from];
+let hintUsed = state.ride ? state.ride.hintUsed : false;
+let freePath=["chuo"];
+let eraseArmed=false;
+
+const $=id=>document.getElementById(id);
+const svgNS="http://www.w3.org/2000/svg";
+function el(tag, attrs, text){
+  const n=document.createElementNS(svgNS,tag);
+  for (const k in attrs) n.setAttribute(k,attrs[k]);
+  if (text!=null) n.textContent=text;
+  return n;
+}
+const px=s=>({x:56+s.x*58, y:44+s.y*62});
+function save(){
+  const ride = mode==="order" && path.length>1 ? {orderId:currentOrderId, path:path.slice(), hintUsed} : null;
+  try{ localStorage.setItem(KEY, JSON.stringify({solved:state.solved, stamps:state.stamps, ride})); }
+  catch(e){ toast("保存できませんでした。ブラウザの空き容量を確認してください。"); }
+}
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),3200);
+}
+function solvedCount(){ return Object.keys(state.solved).length; }
+function totalStars(){ return Object.values(state.solved).reduce((a,v)=>a+v.stars,0); }
+function currentOrder(){ return ORDERS.find(o=>o.id===currentOrderId); }
+function activePath(){ return mode==="order" ? path : freePath; }
+function addStamps(ids){
+  let added=0;
+  for (const id of ids) if (!state.stamps.includes(id)){ state.stamps.push(id); added++; }
+  return added;
+}
+
+/* 路線図を描く */
+function drawMap(){
+  const map=$("map"); map.textContent="";
+  for (const line of LINES){
+    const pts=line.stops.map(id=>{const p=px(stationById[id]);return p.x+","+p.y;}).join(" ");
+    map.appendChild(el("polyline",{points:pts,fill:"none",stroke:line.color,"stroke-width":9,"stroke-linecap":"round","stroke-linejoin":"round",opacity:.88}));
+  }
+  /* たどった経路を太い墨でなぞる */
+  const ap=activePath();
+  if (ap.length>1){
+    const pts=ap.map(id=>{const p=px(stationById[id]);return p.x+","+p.y;}).join(" ");
+    map.appendChild(el("polyline",{points:pts,fill:"none",stroke:"#17263b","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round","stroke-dasharray":"1 10"}));
+  }
+  const here=ap[ap.length-1];
+  const reach=new Set(neighbors(here).map(n=>n.to));
+  const goalId = mode==="order" ? currentOrder().to : null;
+  for (const s of STATIONS){
+    const p=px(s);
+    const lineCount=LINES.filter(l=>l.stops.includes(s.id)).length;
+    const g=el("g",{class:"station"+(lineCount>1?" transfer":"")+(s.id===here?" current":"")+(s.id===goalId?" goal":"")+(reach.has(s.id)&&s.id!==here?" reachable":"")+(ap.includes(s.id)?" visited":""),
+      tabindex:"0", role:"button",
+      "aria-label":s.name+"駅"+(s.id===here?"（現在地）":s.id===goalId?"（目的地）":reach.has(s.id)?"（次に進める）":"")});
+    g.appendChild(el("circle",{class:"hit",cx:p.x,cy:p.y,r:36}));
+    g.appendChild(el("circle",{class:"dot",cx:p.x,cy:p.y,r:lineCount>1?11:8}));
+    const anchor = s.x<=1 ? "start" : s.x>=9 ? "end" : "middle";
+    const tx = s.x<=1 ? p.x-14 : s.x>=9 ? p.x+14 : p.x;
+    const ty = s.y<2 ? p.y-20 : s.y>6.5 ? p.y+34 : p.y-20;
+    g.appendChild(el("text",{x:tx,y:ty,"text-anchor":anchor},s.name));
+    g.addEventListener("click",()=>tryMove(s.id));
+    g.addEventListener("keydown",ev=>{
+      if (ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); tryMove(s.id); }
+    });
+    map.appendChild(g);
+  }
+  $("legend").innerHTML=LINES.map(l=>
+    '<span><span class="sw" style="background:'+l.color+'"></span>'+l.name+'</span>').join("")
+    +'<span>二重丸は乗り換え駅</span>';
+}
+
+function render(){
+  const sc=solvedCount(), ts=totalStars();
+  $("rankName").textContent=rankFor(ts);
+  $("rankSub").textContent="解決 "+sc+"/8 ・ 星 "+ts+"/24 ・ スタンプ "+state.stamps.length+"/12";
+  $("modeOrder").setAttribute("aria-pressed", mode==="order");
+  $("modeFree").setAttribute("aria-pressed", mode==="free");
+  $("orderCard").style.display = mode==="order" ? "" : "none";
+
+  /* 注文一覧 */
+  const open=unlockedCount(sc);
+  $("orders").innerHTML="";
+  ORDERS.forEach((o,i)=>{
+    const locked=i>=open;
+    const sv=state.solved[o.id];
+    const b=document.createElement("button");
+    b.className="order-btn"; b.type="button"; b.disabled=locked;
+    b.setAttribute("aria-pressed", o.id===currentOrderId);
+    b.innerHTML='<span class="no">'+(i+1)+'</span><span class="route">'
+      +stationById[o.from].name+' → '+stationById[o.to].name+'</span>'
+      +'<span class="meta">'+(locked ? "🔒 "+(i<6?"2件":"4件")+"解決で開く"
+        : sv ? '<span class="stars">'+"★".repeat(sv.stars)+"☆".repeat(3-sv.stars)+'</span> 最速'+sv.best+'分'
+        : o.note)+'</span>';
+    b.addEventListener("click",()=>selectOrder(o.id));
+    $("orders").appendChild(b);
+  });
+
+  drawMap();
+
+  /* いまの乗車 */
+  const ap=activePath(), here=ap[ap.length-1];
+  const cost=routeCost(ap);
+  $("rideTitle").textContent = mode==="order"
+    ? "注文: "+stationById[currentOrder().from].name+" → "+stationById[currentOrder().to].name
+    : "自由乗車（ちゅうおう発）";
+  $("pillTime").textContent="所要 "+cost.minutes+"分";
+  $("pillTransfers").textContent="乗り換え "+cost.transfers+"回";
+  if (mode==="order"){
+    const opt=shortest(currentOrder().from, currentOrder().to);
+    $("pillTarget").textContent="最短の目安 "+opt.minutes+"分";
+    const atGoal=here===currentOrder().to;
+    $("status").className="status"+(atGoal?" ok":"");
+    $("status").textContent = atGoal
+      ? "目的地の"+stationById[here].name+"に着きました。「到着する」で記録するか、乗り過ごして回り道もできます。"
+      : "いまは"+stationById[here].name+"駅。目的地は"+stationById[currentOrder().to].name+"駅です。";
+    $("arriveBtn").disabled=!atGoal;
+  }else{
+    $("pillTarget").textContent="スタンプ "+state.stamps.length+"/12";
+    $("status").className="status";
+    $("status").textContent="いまは"+stationById[here].name+"駅。好きな方向へ乗り回してください。降りた駅のスタンプが集まります。";
+    $("arriveBtn").disabled=true;
+  }
+  $("hintBtn").style.display = mode==="order" ? "" : "none";
+  $("path").innerHTML=ap.map((id,i)=>
+    (i?'<span class="arrow">→</span>':'')
+    +'<span class="chip'+(i===ap.length-1?" now":"")+'">'+stationById[id].name+'</span>').join("");
+  $("undoBtn").disabled=ap.length<=1;
+
+  /* 次に進める駅 */
+  const lastEdge = ap.length>1 ? edgeBetween(ap[ap.length-2], here) : null;
+  $("nexts").innerHTML="";
+  for (const nb of neighbors(here)){
+    const b=document.createElement("button");
+    b.className="next-btn"; b.type="button";
+    const transfer = lastEdge && nb.line!==lastEdge.line;
+    b.innerHTML=stationById[nb.to].name+'<span class="ln">'+lineById[nb.line].name+"・"+nb.minutes+"分"
+      +(transfer?"（乗り換え+3分）":"")+'</span>';
+    b.addEventListener("click",()=>tryMove(nb.to));
+    $("nexts").appendChild(b);
+  }
+
+  /* スタンプ棚 */
+  $("stampCount").textContent=state.stamps.length+"/12駅";
+  $("stamps").innerHTML=STATIONS.map(s=>{
+    const got=state.stamps.includes(s.id);
+    return '<div class="stamp'+(got?" got":"")+'"><span class="mark">'+(got?"🚉":"○")+'</span>'
+      +'<span class="nm">'+s.name+'</span><span>'+(got?"集めた":"まだ")+'</span></div>';
+  }).join("");
+}
+
+function selectOrder(id){
+  currentOrderId=id; mode="order";
+  path=[currentOrder().from]; hintUsed=false;
+  save(); render();
+}
+function tryMove(id){
+  const ap=activePath(), here=ap[ap.length-1];
+  if (id===here) return;
+  if (!edgeBetween(here,id)){
+    toast(stationById[id].name+"へは直接行けません。隣の駅を選んでください。");
+    return;
+  }
+  ap.push(id);
+  if (mode==="free"){
+    const added=addStamps([id]);
+    if (added) toast(stationById[id].name+"のスタンプを集めました（"+state.stamps.length+"/12）");
+  }
+  save(); render();
+}
+$("arriveBtn").addEventListener("click",()=>{
+  const o=currentOrder(), cost=routeCost(path);
+  const opt=shortest(o.from,o.to);
+  const stars=starsFor(cost.minutes,opt.minutes,hintUsed);
+  const prev=state.solved[o.id];
+  state.solved[o.id]={stars:Math.max(stars,prev?prev.stars:0),
+                      best:Math.min(cost.minutes,prev?prev.best:Infinity)};
+  const added=addStamps(path);
+  const openBefore=unlockedCount(Object.keys(state.solved).length);
+  save(); render();
+  toast("到着。"+cost.minutes+"分・乗り換え"+cost.transfers+"回で星"+stars+"つ"
+    +(cost.minutes<=opt.minutes?"。最短です。":"（最短は"+opt.minutes+"分）")
+    +(added?" スタンプ+"+added:""));
+  path=[o.from]; hintUsed=false; save(); render();
+});
+$("hintBtn").addEventListener("click",()=>{
+  const o=currentOrder(), here=path[path.length-1];
+  if (here===o.to){ toast("もう目的地です。「到着する」を押してください。"); return; }
+  const lastEdge=path.length>1?edgeBetween(path[path.length-2],here):null;
+  const best=shortest(here,o.to,lastEdge?lastEdge.line:null);
+  if (!best||best.path.length<2) return;
+  hintUsed=true; save();
+  toast("手がかり: 次は"+stationById[best.path[1]].name+"へ。そこから最短"+best.minutes+"分です。");
+});
+$("undoBtn").addEventListener("click",()=>{
+  const ap=activePath(); if (ap.length>1) ap.pop();
+  save(); render();
+});
+$("restartBtn").addEventListener("click",()=>{
+  if (mode==="order"){ path=[currentOrder().from]; hintUsed=false; }
+  else freePath=["chuo"];
+  save(); render();
+});
+$("modeOrder").addEventListener("click",()=>{ mode="order"; render(); });
+$("modeFree").addEventListener("click",()=>{ mode="free"; render(); });
+$("copyBtn").addEventListener("click",async()=>{
+  const lines=["路線帖の記録（位: "+rankFor(totalStars())+"）"];
+  ORDERS.forEach((o,i)=>{
+    const sv=state.solved[o.id];
+    lines.push((i+1)+". "+stationById[o.from].name+"→"+stationById[o.to].name+" "
+      +(sv?"★".repeat(sv.stars)+"☆".repeat(3-sv.stars)+" 最速"+sv.best+"分":"未解決"));
+  });
+  lines.push("駅スタンプ "+state.stamps.length+"/12");
+  try{ await navigator.clipboard.writeText(lines.join("\n")); toast("記録をコピーしました。"); }
+  catch(e){ toast("コピーできませんでした。"); }
+});
+$("eraseBtn").addEventListener("click",()=>{
+  if (!eraseArmed){
+    eraseArmed=true; $("eraseBtn").textContent="本当に消す（もう一度押す）";
+    setTimeout(()=>{ eraseArmed=false; $("eraseBtn").textContent="記録を消す"; },4000);
+    return;
+  }
+  state=sanitize(null); path=[ORDERS[0].from]; currentOrderId="o1"; hintUsed=false; freePath=["chuo"];
+  eraseArmed=false; $("eraseBtn").textContent="記録を消す";
+  save(); render(); toast("記録を消しました。");
+});
+render();
+if (state.ride) toast("途中の乗車を再開しました。");
+}
+</script>
+<script src="https://studysaltmuse.github.io/rating.js" defer></script>
+</body>
+</html>
